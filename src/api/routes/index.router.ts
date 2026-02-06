@@ -48,14 +48,20 @@ const packageJson = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
 const metricsIPWhitelist = (req: Request, res: Response, next: NextFunction) => {
   const metricsConfig = configService.get('METRICS');
   const allowedIPs = metricsConfig.ALLOWED_IPS?.split(',').map((ip) => ip.trim()) || ['127.0.0.1'];
+  const xff = (req.headers['x-forwarded-for'] || '')
+    .toString()
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   const clientIPs = [
     req.ip,
     req.connection.remoteAddress,
     req.socket.remoteAddress,
-    req.headers['x-forwarded-for'],
+    ...xff,
   ].filter((ip) => ip !== undefined);
 
-  if (allowedIPs.filter((ip) => clientIPs.includes(ip)) === 0) {
+  if (allowedIPs.filter((ip) => clientIPs.includes(ip)).length === 0) {
     return res.status(403).send('Forbidden: IP not allowed');
   }
 

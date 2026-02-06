@@ -34,6 +34,14 @@ async function bootstrap() {
   const logger = new Logger('SERVER');
   const app = express();
 
+  // SECURITY: require an explicit API key; never run with an empty/default key.
+  const auth = configService.get<Auth>('AUTHENTICATION');
+  if (!auth?.API_KEY?.KEY || auth.API_KEY.KEY.trim().length < 24) {
+    throw new Error(
+      'AUTHENTICATION_API_KEY is required and should be a long random value (recommended >= 24 chars).',
+    );
+  }
+
   let providerFiles: ProviderFiles = null;
   if (configService.get<ProviderSession>('PROVIDER').ENABLED) {
     providerFiles = new ProviderFiles(configService);
@@ -68,7 +76,10 @@ async function bootstrap() {
   app.set('views', join(ROOT_DIR, 'views'));
   app.use(express.static(join(ROOT_DIR, 'public')));
 
-  app.use('/store', express.static(join(ROOT_DIR, 'store')));
+  // SECURITY: Do NOT serve the local /store directory over HTTP. It contains runtime auth/session material.
+  // If you need to expose specific artifacts, implement a dedicated, authenticated admin route instead.
+  // (See docs/SECURITY_FIXES.md)
+  // app.use('/store', express.static(join(ROOT_DIR, 'store')));
 
   app.use('/', router);
 
